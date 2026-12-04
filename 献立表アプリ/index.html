@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#22c55e">
+  <title>献立アプリ</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- パスワード画面 -->
+  <div id="passwordScreen" class="password-screen">
+    <div class="password-box">
+      <h2>献立アプリ</h2>
+      <p>パスワードを入力してください</p>
+      <input type="password" id="passwordInput" placeholder="パスワード" inputmode="numeric">
+      <button class="btn btn-primary" onclick="checkPassword()">入る</button>
+      <p id="passwordError" class="password-error hidden">パスワードが違います</p>
+    </div>
+  </div>
+
+  <!-- アプリ本体 -->
+  <div id="app" class="hidden">
+    <header class="app-header">
+      <div class="header-inner">
+        <h1>献立アプリ</h1>
+        <p class="header-sub">バランスの良い1週間を自動作成</p>
+      </div>
+    </header>
+
+    <main class="app-main">
+
+      <!-- レシピタブ -->
+      <section id="tab-recipes" class="tab-content">
+        <div class="card">
+          <div class="card-title" id="formTitle">新しいレシピを追加</div>
+
+          <div class="form-group">
+            <label>料理名</label>
+            <input type="text" id="recipeName" placeholder="例：鶏の照り焼き">
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>基準人数</label>
+              <input type="number" id="baseServings" value="2" min="1">
+            </div>
+            <div class="form-group">
+              <label>カテゴリ</label>
+              <select id="category">
+                <option value="主菜">主菜</option>
+                <option value="副菜">副菜</option>
+                <option value="汁物">汁物</option>
+                <option value="主食">主食</option>
+                <option value="その他">その他</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>料理の写真（任意）</label>
+            <input type="file" id="recipeImage" accept="image/*" onchange="previewImage(event)">
+            <div id="imagePreview" class="image-preview"></div>
+            <button type="button" class="btn btn-outline hidden" id="removeImageBtn" onclick="removeImage()">写真を削除</button>
+          </div>
+
+          <div class="form-group">
+            <label>材料</label>
+            <div id="ingredientsArea">
+              <div class="ingredient-row">
+                <input type="text" placeholder="材料名" class="ing-name">
+                <input type="number" placeholder="量" class="ing-amount" step="0.1">
+                <input type="text" placeholder="単位" class="ing-unit" value="g">
+              </div>
+            </div>
+            <button type="button" class="btn btn-outline" onclick="addIngredientRow()">＋ 材料を追加</button>
+          </div>
+
+          <button class="btn btn-primary" id="saveBtn" onclick="saveRecipe()">レシピを保存</button>
+          <button class="btn btn-outline hidden" id="cancelEditBtn" onclick="cancelEdit()">編集をキャンセル</button>
+          <p class="hint">「適量」「少々」は分量を空欄にしてください</p>
+        </div>
+
+        <div class="card">
+          <div class="card-title">登録済みレシピ</div>
+
+          <div class="search-bar">
+            <input type="text" id="searchInput" placeholder="料理名で検索..." oninput="renderRecipes()">
+            <select id="filterCategory" onchange="renderRecipes()">
+              <option value="">すべてのカテゴリ</option>
+              <option value="主菜">主菜</option>
+              <option value="副菜">副菜</option>
+              <option value="汁物">汁物</option>
+              <option value="主食">主食</option>
+              <option value="その他">その他</option>
+            </select>
+          </div>
+
+          <div id="recipeList"></div>
+        </div>
+      </section>
+
+      <!-- 献立タブ -->
+      <section id="tab-plan" class="tab-content hidden">
+        <div class="card">
+          <div class="card-title">1週間の献立を作る</div>
+
+          <div class="form-group">
+            <label>何人分で計算しますか？</label>
+            <input type="number" id="targetPeople" value="2" min="1">
+          </div>
+
+          <button class="btn btn-primary" onclick="generatePlan()">バランスよく献立を生成</button>
+          <p class="hint">最近使ったレシピは出にくくなっています</p>
+        </div>
+
+        <div class="card">
+          <div class="card-title">生成された献立</div>
+          <div id="planResult"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">献立の履歴</div>
+          <div id="historyList"></div>
+        </div>
+      </section>
+
+      <!-- 買い物タブ -->
+      <section id="tab-shopping" class="tab-content hidden">
+        <div class="card">
+          <div class="card-title">買い物リスト</div>
+          <div id="shoppingList"></div>
+          <div class="btn-row">
+            <button class="btn btn-outline" onclick="copyShoppingList()">コピー</button>
+            <button class="btn btn-outline" onclick="clearChecked()">チェックをクリア</button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <nav class="bottom-nav">
+      <button class="nav-btn active" onclick="showTab('recipes', this)">
+        <span class="nav-icon">📝</span>
+        <span>レシピ</span>
+      </button>
+      <button class="nav-btn" onclick="showTab('plan', this)">
+        <span class="nav-icon">📅</span>
+        <span>献立</span>
+      </button>
+      <button class="nav-btn" onclick="showTab('shopping', this)">
+        <span class="nav-icon">🛒</span>
+        <span>買い物</span>
+      </button>
+    </nav>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
