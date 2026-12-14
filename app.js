@@ -20,7 +20,6 @@ function showApp() {
   renderRecipes();
 }
 
-// ページ読み込み時の処理
 document.addEventListener('DOMContentLoaded', () => {
   if (localStorage.getItem('mealAppAuth') === 'true') {
     showApp();
@@ -146,6 +145,7 @@ function saveRecipe() {
   const name = document.getElementById('recipeName').value.trim();
   const baseServings = parseFloat(document.getElementById('baseServings').value) || 2;
   const category = document.getElementById('category').value;
+  const instructions = document.getElementById('instructions').value.trim();
 
   if (!name) return alert('料理名を入力してください');
 
@@ -170,6 +170,7 @@ function saveRecipe() {
     baseServings,
     category,
     ingredients,
+    instructions,
     image: currentImageBase64 || null
   };
 
@@ -190,6 +191,7 @@ function saveRecipe() {
 
   document.getElementById('recipeName').value = '';
   document.getElementById('baseServings').value = 2;
+  document.getElementById('instructions').value = '';
   resetIngredientArea();
   removeImage();
   saveToStorage();
@@ -208,6 +210,7 @@ function editRecipe(id) {
   document.getElementById('recipeName').value = r.name;
   document.getElementById('baseServings').value = r.baseServings;
   document.getElementById('category').value = r.category;
+  document.getElementById('instructions').value = r.instructions || '';
 
   currentImageBase64 = r.image || null;
   if (r.image) {
@@ -232,6 +235,7 @@ function cancelEdit() {
   document.getElementById('cancelEditBtn').classList.add('hidden');
   document.getElementById('recipeName').value = '';
   document.getElementById('baseServings').value = 2;
+  document.getElementById('instructions').value = '';
   resetIngredientArea();
   removeImage();
 }
@@ -269,6 +273,7 @@ function renderRecipes() {
         <div class="meta" style="margin-top:4px;">
           ${r.ingredients.map(i => i.amount === null ? i.name : `${i.name} ${i.amount}${i.unit}`).join('、')}
         </div>
+        ${r.instructions ? `<div class="meta" style="margin-top:6px; white-space:pre-line; color:#475569;">${r.instructions}</div>` : ''}
         <div class="recipe-actions">
           <button class="btn-small" onclick="editRecipe(${r.id})">編集</button>
           <button class="btn-danger" onclick="deleteRecipe(${r.id})">削除</button>
@@ -362,6 +367,7 @@ function scaleRecipe(recipe, targetPeople) {
     name: recipe.name,
     category: recipe.category,
     baseServings: recipe.baseServings,
+    instructions: recipe.instructions || '',
     image: recipe.image || null,
     scaledIngredients: recipe.ingredients.map(ing => ({
       name: ing.name,
