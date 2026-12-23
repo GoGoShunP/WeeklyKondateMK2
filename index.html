@@ -77,9 +77,8 @@
             <label>材料</label>
             <div id="ingredientsArea">
               <div class="ingredient-row">
-                <input type="text" placeholder="材料名" class="ing-name">
-                <input type="number" placeholder="量" class="ing-amount" step="0.1">
-                <input type="text" placeholder="単位" class="ing-unit" value="g">
+                <input type="text" placeholder="材料名（例：鶏もも肉）" class="ing-name">
+                <input type="text" placeholder="量（例：300g）" class="ing-quantity">
               </div>
             </div>
             <button type="button" class="btn btn-outline" onclick="addIngredientRow()">＋ 材料を追加</button>
@@ -87,7 +86,7 @@
 
           <button class="btn btn-primary" id="saveBtn" onclick="saveRecipe()">レシピを保存</button>
           <button class="btn btn-outline hidden" id="cancelEditBtn" onclick="cancelEdit()">編集をキャンセル</button>
-          <p class="hint">「適量」「少々」は分量を空欄にしてください</p>
+          <p class="hint">量は「300g」「大さじ2」「1個」のように単位と一緒に入力してください</p>
         </div>
 
         <div class="card">
