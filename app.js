@@ -123,14 +123,13 @@ function resizeImage(file, maxWidth = 800, quality = 0.7) {
 }
 
 // ========== 材料行 ==========
-function addIngredientRow(name = '', amount = '', unit = 'g') {
+function addIngredientRow(name = '', quantity = '') {
   const area = document.getElementById('ingredientsArea');
   const row = document.createElement('div');
   row.className = 'ingredient-row';
   row.innerHTML = `
-    <input type="text" placeholder="材料名" class="ing-name" value="${name}">
-    <input type="number" placeholder="量" class="ing-amount" step="0.1" value="${amount}">
-    <input type="text" placeholder="単位" class="ing-unit" value="${unit}">
+    <input type="text" placeholder="材料名（例：鶏もも肉）" class="ing-name" value="${name}">
+    <input type="text" placeholder="量（例：300g）" class="ing-quantity" value="${quantity}">
   `;
   area.appendChild(row);
 }
@@ -138,6 +137,25 @@ function addIngredientRow(name = '', amount = '', unit = 'g') {
 function resetIngredientArea() {
   document.getElementById('ingredientsArea').innerHTML = '';
   addIngredientRow();
+}
+
+// 数量テキストから数値と単位を分離する簡易パーサー
+function parseQuantity(text) {
+  if (!text) return { num: null, unit: '' };
+  const cleaned = String(text).trim();
+  const match = cleaned.match(/^([\d.\/]+)\s*(.*)$/);
+  if (match) {
+    let num = match[1];
+    // 分数対応（簡易）
+    if (num.includes('/')) {
+      const parts = num.split('/');
+      num = parseFloat(parts[0]) / parseFloat(parts[1]);
+    } else {
+      num = parseFloat(num);
+    }
+    return { num: isNaN(num) ? null : num, unit: match[2].trim() };
+  }
+  return { num: null, unit: cleaned };
 }
 
 // ========== レシピ保存・編集 ==========
@@ -152,13 +170,11 @@ function saveRecipe() {
   const ingredients = [];
   document.querySelectorAll('.ingredient-row').forEach(row => {
     const n = row.querySelector('.ing-name').value.trim();
-    const a = row.querySelector('.ing-amount').value;
-    const u = row.querySelector('.ing-unit').value.trim() || '';
+    const q = row.querySelector('.ing-quantity').value.trim();
     if (n) {
       ingredients.push({
         name: n,
-        amount: a === '' ? null : parseFloat(a),
-        unit: u
+        quantity: q || ''
       });
     }
   });
@@ -222,7 +238,11 @@ function editRecipe(id) {
 
   document.getElementById('ingredientsArea').innerHTML = '';
   r.ingredients.forEach(ing => {
-    addIngredientRow(ing.name, ing.amount === null ? '' : ing.amount, ing.unit || 'g');
+    // 旧データ形式との互換
+    const quantity = ing.quantity != null
+      ? ing.quantity
+      : (ing.amount != null ? `${ing.amount}${ing.unit || ''}` : '');
+    addIngredientRow(ing.name, quantity);
   });
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -247,7 +267,7 @@ function deleteRecipe(id) {
   renderRecipes();
 }
 
-// ========== レシピ一覧 ==========
+// ========== レシピ一覧（名前＋写真のみ） ==========
 function renderRecipes() {
   const list = document.getElementById('recipeList');
   if (!list) return;
@@ -269,11 +289,6 @@ function renderRecipes() {
       ${r.image ? `<img src="${r.image}" class="recipe-thumb" alt="${r.name}">` : ''}
       <div class="recipe-item-content">
         <h3>${r.name}</h3>
-        <div class="meta">${r.category} ／ 基準 ${r.baseServings}人分</div>
-        <div class="meta" style="margin-top:4px;">
-          ${r.ingredients.map(i => i.amount === null ? i.name : `${i.name} ${i.amount}${i.unit}`).join('、')}
-        </div>
-        ${r.instructions ? `<div class="meta" style="margin-top:6px; white-space:pre-line; color:#475569;">${r.instructions}</div>` : ''}
         <div class="recipe-actions">
           <button class="btn-small" onclick="editRecipe(${r.id})">編集</button>
           <button class="btn-danger" onclick="deleteRecipe(${r.id})">削除</button>
@@ -362,6 +377,7 @@ function generatePlan() {
 
 function scaleRecipe(recipe, targetPeople) {
   const ratio = targetPeople / (recipe.baseServings || 2);
+
   return {
     id: recipe.id,
     name: recipe.name,
@@ -369,11 +385,27 @@ function scaleRecipe(recipe, targetPeople) {
     baseServings: recipe.baseServings,
     instructions: recipe.instructions || '',
     image: recipe.image || null,
-    scaledIngredients: recipe.ingredients.map(ing => ({
-      name: ing.name,
-      amount: ing.amount === null ? null : Math.round(ing.amount * ratio * 10) / 10,
-      unit: ing.unit
-    }))
+    scaledIngredients: (recipe.ingredients || []).map(ing => {
+      // 新旧データ両対応
+      let quantityText = ing.quantity;
+      if (quantityText == null && ing.amount != null) {
+        quantityText = `${ing.amount}${ing.unit || ''}`;
+      }
+      quantityText = quantityText || '';
+
+      const parsed = parseQuantity(quantityText);
+      let scaledText = quantityText;
+
+      if (parsed.num != null) {
+        const scaledNum = Math.round(parsed.num * ratio * 10) / 10;
+        scaledText = scaledNum + (parsed.unit ? parsed.unit : '');
+      }
+
+      return {
+        name: ing.name,
+        quantity: scaledText
+      };
+    })
   };
 }
 
@@ -404,7 +436,9 @@ function renderPlan() {
               ${m.image ? `<img src="${m.image}" class="recipe-thumb" alt="">` : ''}
               <div>
                 <div style="font-weight:600;">${m.name} <span class="meta">（${m.category}）</span></div>
-                <div class="meta">${m.scaledIngredients.map(i => i.amount === null ? i.name : `${i.name} ${i.amount}${i.unit}`).join('、')}</div>
+                <div class="meta">
+                  ${(m.scaledIngredients || []).map(i => `${i.name} ${i.quantity}`).join('、')}
+                </div>
               </div>
             </div>
             <select class="change-select" onchange="changeMeal(${dayIndex}, ${mealIndex}, this.value)">
@@ -481,26 +515,28 @@ function renderShoppingList() {
     return;
   }
 
+  // 材料名ごとに集計（簡易）
   const total = {};
+
   currentPlan.forEach(day => {
     if (day.isOuting) return;
     day.meals.forEach(meal => {
-      meal.scaledIngredients.forEach(ing => {
-        const key = ing.name + '|' + (ing.unit || '');
-        if (ing.amount === null) {
-          if (!total[key]) total[key] = { name: ing.name, amount: null, unit: ing.unit };
-        } else {
-          if (!total[key]) total[key] = { name: ing.name, amount: 0, unit: ing.unit };
-          total[key].amount += ing.amount;
+      (meal.scaledIngredients || []).forEach(ing => {
+        const key = ing.name;
+        if (!total[key]) {
+          total[key] = {
+            name: ing.name,
+            quantities: []
+          };
+        }
+        if (ing.quantity) {
+          total[key].quantities.push(ing.quantity);
         }
       });
     });
   });
 
-  const items = Object.entries(total).map(([key, item]) => {
-    if (item.amount !== null) item.amount = Math.round(item.amount * 10) / 10;
-    return { key, ...item };
-  }).sort((a, b) => a.name.localeCompare(b.name, 'ja'));
+  const items = Object.values(total).sort((a, b) => a.name.localeCompare(b.name, 'ja'));
 
   if (items.length === 0) {
     list.innerHTML = '<div class="empty">材料はありません</div>';
@@ -508,12 +544,26 @@ function renderShoppingList() {
   }
 
   list.innerHTML = items.map(item => {
-    const checked = shoppingChecked[item.key] ? 'checked' : '';
+    // 同じ単位なら合計を試みる
+    let display = item.quantities.join(' + ');
+    const parsedList = item.quantities.map(q => parseQuantity(q));
+    const allHaveNum = parsedList.every(p => p.num != null);
+    const sameUnit = parsedList.every(p => p.unit === parsedList[0].unit);
+
+    if (allHaveNum && sameUnit && parsedList.length > 0) {
+      const sum = parsedList.reduce((s, p) => s + p.num, 0);
+      const rounded = Math.round(sum * 10) / 10;
+      display = rounded + (parsedList[0].unit || '');
+    }
+
+    const key = item.name;
+    const checked = shoppingChecked[key] ? 'checked' : '';
+
     return `
       <div class="shopping-item ${checked ? 'checked' : ''}">
-        <input type="checkbox" ${checked} onchange="toggleCheck('${item.key}', this.checked)">
+        <input type="checkbox" ${checked} onchange="toggleCheck('${key}', this.checked)">
         <span>${item.name}</span>
-        <span class="amount">${item.amount === null ? '適量' : item.amount + (item.unit || '')}</span>
+        <span class="amount">${display}</span>
       </div>
     `;
   }).join('');
